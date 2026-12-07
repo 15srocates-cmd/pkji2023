@@ -239,6 +239,7 @@ export const FCLJ_DIVIDED_PER_LANE_POINTS: readonly TablePoint[] = [
 
 /**
  * Faktor Koreksi Pemisah Arah (FCPA) untuk 2/2-TT — TODO: Verifikasi terhadap Tabel FCPA PKJI 2023.
+ * Menyediakan titik tabel untuk interpolasi linier otomatis berdasarkan % arus arah dominan.
  */
 export const FCPA_UNDIVIDED_TABLE: Record<DirectionalSplit, number> = {
   "50-50": 1.0,
@@ -246,6 +247,23 @@ export const FCPA_UNDIVIDED_TABLE: Record<DirectionalSplit, number> = {
   "60-40": 0.94,
   "65-35": 0.91,
   "70-30": 0.88,
+};
+
+export const FCPA_UNDIVIDED_POINTS: readonly TablePoint[] = [
+  { x: 50, y: 1.0 },
+  { x: 55, y: 0.97 },
+  { x: 60, y: 0.94 },
+  { x: 65, y: 0.91 },
+  { x: 70, y: 0.88 },
+  { x: 80, y: 0.82 },
+];
+
+export const DIRECTIONAL_SPLIT_NUMERIC: Record<DirectionalSplit, number> = {
+  "50-50": 50,
+  "55-45": 55,
+  "60-40": 60,
+  "65-35": 65,
+  "70-30": 70,
 };
 
 /**

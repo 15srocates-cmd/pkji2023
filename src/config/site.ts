@@ -11,11 +11,23 @@ export interface PkjiModuleMeta {
   phase: "MVP" | "Fase 2" | "Fase 3";
 }
 
+export interface ChangelogEntry {
+  version: string;
+  date: string;
+  title: string;
+  items: string[];
+}
+
 export const SITE_CONFIG = {
   name: "PKJI Studio",
   tagline: "Kalkulator Kapasitas Jalan Berbasis PKJI 2023",
   description:
     "Aplikasi web perhitungan kapasitas dan kinerja lalu lintas mengacu Pedoman Kapasitas Jalan Indonesia (PKJI) 2023 Bina Marga. Transparan langkah demi langkah, visualisasi potongan melintang otomatis, dan siap cetak untuk dokumen ANDALALIN maupun studi akademik.",
+  repository: {
+    url: "https://github.com/15srocates-cmd/pkji2023",
+    issuesUrl: "https://github.com/15srocates-cmd/pkji2023/issues",
+    newIssueUrl: "https://github.com/15srocates-cmd/pkji2023/issues/new",
+  },
   guideline: {
     name: "PKJI 2023",
     fullName: "Pedoman Kapasitas Jalan Indonesia (PKJI) 2023",
@@ -29,6 +41,37 @@ export const SITE_CONFIG = {
       "Draft Awal — Tabel koefisien PKJI 2023 dan batas LOS perlu diverifikasi terhadap PDF resmi 09/P/BM/2023 & Excel pembanding sebelum digunakan untuk laporan final.",
   },
 } as const;
+
+export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
+  {
+    version: "v0.3.0",
+    date: "Desember 2026",
+    title: "Pusat Masukan & Sarana Pengembangan",
+    items: [
+      "Halaman Pusat Masukan (/masukan) untuk koreksi rumus/tabel PKJI 2023, usulan fitur, dan laporan bug.",
+      "Integrasi 1-klik ke GitHub Issues terformat otomatis serta pencatatan lokal di web (salin Markdown & ekspor JSON).",
+      "Tombol cepat 'Beri Masukan' yang otomatis mencatat halaman/modul yang sedang dibuka.",
+    ],
+  },
+  {
+    version: "v0.2.0",
+    date: "Desember 2026",
+    title: "Modul Jalan Luar Kota & Simpang Tak Bersinyal",
+    items: [
+      "Kalkulator & panduan Jalan Luar Kota (2/2-TT, 4/2-TT, 4/2-T, 6/2-T; alinyemen datar/bukit/gunung; 5 kelas kendaraan).",
+      "Kalkulator & panduan Simpang Tak Bersinyal 3 & 4 lengan (322–444) dengan tundaan, peluang antrian, LOS tundaan, dan sketsa denah SVG otomatis.",
+    ],
+  },
+  {
+    version: "v0.1.0",
+    date: "Desember 2026",
+    title: "Fondasi MVP & Modul Jalan Perkotaan",
+    items: [
+      "Engine perhitungan modular PKJI 2023 dengan unit test Vitest.",
+      "Kalkulator Jalan Perkotaan (2/2-TT, 4/2-T, 6/2-T, 8/2-T, satu arah), sketsa potongan melintang SVG, rincian step-by-step, riwayat lokal, dan mode cetak A4.",
+    ],
+  },
+];
 
 export const PKJI_MODULES: PkjiModuleMeta[] = [
   {
@@ -56,13 +99,13 @@ export const PKJI_MODULES: PkjiModuleMeta[] = [
   {
     id: "unsignalized-intersection",
     code: "SN",
-    name: "Simpang Non-APILL",
-    shortName: "Simpang Non-APILL",
+    name: "Simpang Tak Bersinyal",
+    shortName: "Simpang Tak Bersinyal",
     description:
-      "Analisis kapasitas, derajat kejenuhan, tundaan, dan peluang antrian pada simpang tak bersinyal 3 lengan dan 4 lengan.",
-    href: "/#waitlist",
-    status: "planned",
-    phase: "Fase 2",
+      "Analisis kapasitas (C), derajat kejenuhan (DJ), tundaan lalu lintas & geometrik, peluang antrian (PA), LOS tundaan, serta sketsa denah SVG untuk simpang 3 & 4 lengan (322–444).",
+    href: "/kalkulator/simpang-tak-bersinyal",
+    status: "available",
+    phase: "MVP",
   },
   {
     id: "interurban-road",
@@ -70,10 +113,10 @@ export const PKJI_MODULES: PkjiModuleMeta[] = [
     name: "Jalan Luar Kota",
     shortName: "Jalan Luar Kota",
     description:
-      "Analisis kinerja ruas jalan antar kota termasuk tipe alinyemen datar, bukit, dan gunung serta kendaraan berat.",
-    href: "/#waitlist",
-    status: "planned",
-    phase: "Fase 3",
+      "Analisis operasional ruas jalan antar kota (2/2-TT, 4/2-TT, 4/2-T, 6/2-T) pada alinyemen datar, perbukitan, dan pegunungan dengan 5 kelas kendaraan (MP, KS, BB, TB, SM).",
+    href: "/kalkulator/jalan-luar-kota",
+    status: "available",
+    phase: "MVP",
   },
   {
     id: "freeway",

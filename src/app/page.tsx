@@ -68,18 +68,32 @@ export default function HomePage() {
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link
                 href="/kalkulator/jalan-perkotaan"
-                className="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-800"
+                className="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-800"
               >
                 <Calculator className="h-4 w-4" />
-                Mulai Hitung Jalan Perkotaan
+                Jalan Perkotaan
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
+                href="/kalkulator/jalan-luar-kota"
+                className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-5 py-3 text-sm font-semibold text-blue-800 transition-colors hover:bg-blue-100"
+              >
+                <Calculator className="h-4 w-4" />
+                Jalan Luar Kota
+              </Link>
+              <Link
+                href="/kalkulator/simpang-tak-bersinyal"
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-100"
+              >
+                <Calculator className="h-4 w-4" />
+                Simpang Tak Bersinyal
+              </Link>
+              <Link
                 href="/referensi/jalan-perkotaan"
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100"
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100"
               >
                 <BookOpen className="h-4 w-4" />
-                Lihat Panduan & Rumus
+                Panduan
               </Link>
             </div>
 
@@ -151,9 +165,12 @@ export default function HomePage() {
                 Cakupan 6 Modul Pedoman Kapasitas Jalan Indonesia
               </h2>
               <p className="mt-2 text-sm text-slate-600">
-                Kami memulai dari modul <strong>Jalan Perkotaan</strong> agar
-                setiap tabel dan rumus diverifikasi tuntas sebelum memperluas ke
-                modul simpang, jalan luar kota, bebas hambatan, dan jalinan.
+                Saat ini sudah tersedia 3 modul aktif:{" "}
+                <strong>Jalan Perkotaan</strong>,{" "}
+                <strong>Jalan Luar Kota</strong>, dan{" "}
+                <strong>Simpang Tak Bersinyal</strong>. Modul Simpang APILL,
+                Jalan Bebas Hambatan, dan Jalinan/Bundaran sedang dalam tahap
+                pengembangan berikutnya.
               </p>
             </div>
           </div>

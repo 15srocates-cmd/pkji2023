@@ -20,7 +20,7 @@ export function Footer() {
           </div>
 
           <div>
-            <p className="text-sm font-semibold text-slate-900">Navigasi</p>
+            <p className="text-sm font-semibold text-slate-900">Modul Aktif</p>
             <ul className="mt-2 space-y-1.5 text-sm text-slate-600">
               <li>
                 <Link
@@ -32,11 +32,34 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  href="/referensi/jalan-perkotaan"
+                  href="/kalkulator/jalan-luar-kota"
                   className="hover:text-blue-700"
                 >
-                  Panduan & Rumus PKJI 2023
+                  Kalkulator Jalan Luar Kota
                 </Link>
+              </li>
+              <li>
+                <Link
+                  href="/kalkulator/simpang-tak-bersinyal"
+                  className="hover:text-blue-700"
+                >
+                  Kalkulator Simpang Tak Bersinyal
+                </Link>
+              </li>
+              <li>
+                <Link href="/masukan" className="hover:text-blue-700">
+                  Pusat Masukan & Changelog
+                </Link>
+              </li>
+              <li>
+                <a
+                  href={SITE_CONFIG.repository.issuesUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-blue-700"
+                >
+                  GitHub Issues (Lapor Bug / Fitur)
+                </a>
               </li>
               <li>
                 <Link href="/#roadmap" className="hover:text-blue-700">

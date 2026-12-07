@@ -16,11 +16,14 @@ import {
   DIRECTIONAL_SPLIT_OPTIONS,
   formatIdInteger,
   formatIdNumber,
+  normalizeUrbanRoadInput,
   SIDE_FRICTION_OPTIONS,
   URBAN_ROAD_TYPE_OPTIONS,
   type LosGrade,
   type UrbanRoadInput,
   type UrbanRoadType,
+  type UrbanTrafficVolume,
+  type VolumeInputMode,
 } from "@/lib/pkji2023";
 import {
   buildHistoryExportJson,
@@ -35,6 +38,8 @@ import {
 import { CrossSectionSvg } from "./CrossSectionSvg";
 import { HistoryPanel } from "./HistoryPanel";
 import { StepByStepPanel } from "./StepByStepPanel";
+
+type StepViewTab = "utama" | "arah_1" | "arah_2";
 
 function getLosBadgeClasses(grade: LosGrade): string {
   switch (grade) {
@@ -52,6 +57,7 @@ function getLosBadgeClasses(grade: LosGrade): string {
 
 export function UrbanRoadCalculator() {
   const [input, setInput] = useState<UrbanRoadInput>(DEFAULT_URBAN_ROAD_INPUT);
+  const [stepTab, setStepTab] = useState<StepViewTab>("utama");
   const history = useSyncExternalStore(
     subscribeUrbanHistory,
     getUrbanHistorySnapshot,
@@ -65,6 +71,7 @@ export function UrbanRoadCalculator() {
   const currentRoadOption =
     URBAN_ROAD_TYPE_OPTIONS.find((opt) => opt.value === input.roadType) ??
     URBAN_ROAD_TYPE_OPTIONS[0];
+  const isOneWay = result.geometry.isOneWay;
   const isUndivided = input.roadType === "2/2-TT";
 
   const handleRoadTypeChange = (nextType: UrbanRoadType) => {
@@ -77,6 +84,38 @@ export function UrbanRoadCalculator() {
       laneOrCarriagewayWidthM:
         nextOption?.defaultWidthM ?? prev.laneOrCarriagewayWidthM,
     }));
+    setStepTab("utama");
+  };
+
+  const handleVolumeModeChange = (nextMode: VolumeInputMode) => {
+    setInput((prev) => {
+      if (nextMode === prev.volumeMode) return prev;
+      if (nextMode === "total_ruas") {
+        // Sinkronkan total ruas dari jumlah Arah 1 + Arah 2
+        return {
+          ...prev,
+          volumeMode: "total_ruas",
+          volumeMP: prev.direction1Volume.mp + prev.direction2Volume.mp,
+          volumeKS: prev.direction1Volume.ks + prev.direction2Volume.ks,
+          volumeSM: prev.direction1Volume.sm + prev.direction2Volume.sm,
+        };
+      }
+      // Beralih ke per_arah: pecah total ruas sesuai split saat ini
+      const split1 = result.directionalSplitInfo.direction1Pct / 100;
+      const d1Mp = Math.round(prev.volumeMP * split1);
+      const d1Ks = Math.round(prev.volumeKS * split1);
+      const d1Sm = Math.round(prev.volumeSM * split1);
+      return {
+        ...prev,
+        volumeMode: "per_arah",
+        direction1Volume: { mp: d1Mp, ks: d1Ks, sm: d1Sm },
+        direction2Volume: {
+          mp: Math.max(0, prev.volumeMP - d1Mp),
+          ks: Math.max(0, prev.volumeKS - d1Ks),
+          sm: Math.max(0, prev.volumeSM - d1Sm),
+        },
+      };
+    });
   };
 
   const updateNumberField = (
@@ -87,6 +126,21 @@ export function UrbanRoadCalculator() {
     setInput((prev) => ({
       ...prev,
       [field]: Number.isFinite(parsed) ? parsed : 0,
+    }));
+  };
+
+  const updateDirectionVolume = (
+    dir: "direction1Volume" | "direction2Volume",
+    veh: keyof UrbanTrafficVolume,
+    rawValue: string
+  ) => {
+    const parsed = Number.parseFloat(rawValue);
+    setInput((prev) => ({
+      ...prev,
+      [dir]: {
+        ...prev[dir],
+        [veh]: Number.isFinite(parsed) ? parsed : 0,
+      },
     }));
   };
 
@@ -102,7 +156,8 @@ export function UrbanRoadCalculator() {
   };
 
   const handleLoadHistory = (item: SavedUrbanCalculation) => {
-    setInput(item.input);
+    setInput(normalizeUrbanRoadInput(item.input));
+    setStepTab("utama");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -139,9 +194,19 @@ export function UrbanRoadCalculator() {
     }
   };
 
+  // Langkah perhitungan sesuai tab yang dipilih
+  const activeSteps =
+    stepTab === "arah_1" && result.directions[0]
+      ? result.directions[0].steps
+      : stepTab === "arah_2" && result.directions[1]
+        ? result.directions[1].steps
+        : result.steps;
+
+  const dir1Analysis = result.directions[0];
+  const dir2Analysis = result.directions[1];
+
   return (
     <div className="space-y-6">
-      {/* Banner status verifikasi tabel PKJI 2023 */}
       {!SITE_CONFIG.verificationBanner.verified && (
         <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
@@ -149,16 +214,16 @@ export function UrbanRoadCalculator() {
         </div>
       )}
 
-      {/* Header Print (hanya terlihat saat cetak / Save as PDF) */}
+      {/* Header Print */}
       <div className="print-only mb-4 border-b border-slate-300 pb-3">
         <p className="text-lg font-bold text-slate-900">
           Laporan Perhitungan Kapasitas Jalan Perkotaan — {SITE_CONFIG.name}
         </p>
         <p className="text-xs text-slate-600">
           Segmen: {input.segmentName || "-"} • Tipe Jalan: {input.roadType} (
-          {result.geometry.analysisScopeLabel}) • Acuan:{" "}
-          {SITE_CONFIG.guideline.fullName} ({SITE_CONFIG.guideline.documentCode}
-          )
+          {result.geometry.analysisScopeLabel}) • Pemisah Arah:{" "}
+          {result.directionalSplitInfo.splitLabel} • Acuan:{" "}
+          {SITE_CONFIG.guideline.fullName} ({SITE_CONFIG.guideline.documentCode})
         </p>
       </div>
 
@@ -166,11 +231,11 @@ export function UrbanRoadCalculator() {
       <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">
-            Modul Jalan Perkotaan • Analisis Operasional
+            Modul Jalan Perkotaan • Analisis Per Arah & Per Ruas
           </p>
           <p className="text-sm text-slate-600">
-            Hasil diperbarui otomatis secara <em>real-time</em> saat Anda
-            mengubah parameter.
+            Pemisah arah (PA), FC_PA, komposisi (%), dan EMP dihitung otomatis
+            dari volume lalu lintas.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -203,7 +268,10 @@ export function UrbanRoadCalculator() {
 
           <button
             type="button"
-            onClick={() => setInput(DEFAULT_URBAN_ROAD_INPUT)}
+            onClick={() => {
+              setInput(DEFAULT_URBAN_ROAD_INPUT);
+              setStepTab("utama");
+            }}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100"
           >
             <RotateCcw className="h-3.5 w-3.5" />
@@ -212,11 +280,11 @@ export function UrbanRoadCalculator() {
         </div>
       </div>
 
-      {/* Grid Utama: Input (Kiri) & Visualisasi + Hasil (Kanan) */}
+      {/* Grid Utama */}
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Panel Input */}
         <aside className="space-y-5 lg:col-span-5">
-          {/* Identitas Segmen */}
+          {/* 1. Identitas Segmen */}
           <div className="rounded-xl border border-slate-200 bg-white p-5">
             <h2 className="text-sm font-bold text-slate-900">
               1. Identitas Segmen
@@ -239,7 +307,6 @@ export function UrbanRoadCalculator() {
                       segmentName: e.target.value,
                     }))
                   }
-                  placeholder="Contoh: Jl. Sudirman — Segmen A"
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                 />
               </div>
@@ -266,7 +333,7 @@ export function UrbanRoadCalculator() {
             </div>
           </div>
 
-          {/* Geometrik & Lingkungan */}
+          {/* 2. Geometrik & Lingkungan */}
           <div className="rounded-xl border border-slate-200 bg-white p-5">
             <h2 className="text-sm font-bold text-slate-900">
               2. Geometrik & Lingkungan Jalan
@@ -310,10 +377,7 @@ export function UrbanRoadCalculator() {
                   step={0.25}
                   value={input.laneOrCarriagewayWidthM}
                   onChange={(e) =>
-                    updateNumberField(
-                      "laneOrCarriagewayWidthM",
-                      e.target.value
-                    )
+                    updateNumberField("laneOrCarriagewayWidthM", e.target.value)
                   }
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                 />
@@ -369,35 +433,6 @@ export function UrbanRoadCalculator() {
                   />
                 </div>
               </div>
-
-              {isUndivided && (
-                <div>
-                  <label
-                    htmlFor="directionalSplit"
-                    className="block text-xs font-medium text-slate-700"
-                  >
-                    Pemisah Arah (SP — khusus 2/2-TT)
-                  </label>
-                  <select
-                    id="directionalSplit"
-                    value={input.directionalSplit}
-                    onChange={(e) =>
-                      setInput((prev) => ({
-                        ...prev,
-                        directionalSplit: e.target
-                          .value as UrbanRoadInput["directionalSplit"],
-                      }))
-                    }
-                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-                  >
-                    {DIRECTIONAL_SPLIT_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
 
               <div>
                 <label
@@ -461,101 +496,389 @@ export function UrbanRoadCalculator() {
             </div>
           </div>
 
-          {/* Volume Lalu Lintas */}
+          {/* 3. Volume Lalu Lintas (Per Arah vs Total Satu Ruas) */}
           <div className="rounded-xl border border-slate-200 bg-white p-5">
-            <h2 className="text-sm font-bold text-slate-900">
-              3. Volume Lalu Lintas (kend/jam)
-            </h2>
-            <p className="mt-1 text-xs text-slate-500">
-              Masukkan arus jam puncak untuk ruang lingkup:{" "}
-              <span className="font-semibold text-slate-700">
-                {result.geometry.analysisScopeLabel}
-              </span>
-              .
-            </p>
-            <div className="mt-3 grid gap-3 sm:grid-cols-3 lg:grid-cols-1">
-              <div>
-                <label
-                  htmlFor="volumeMP"
-                  className="flex items-center justify-between text-xs font-medium text-slate-700"
-                >
-                  <span>Mobil Penumpang (MP)</span>
-                  <span className="font-mono text-[11px] text-slate-400">
-                    EMP = {formatIdNumber(result.traffic.empMP, 2)}
-                  </span>
-                </label>
-                <input
-                  id="volumeMP"
-                  type="number"
-                  min={0}
-                  step={10}
-                  value={input.volumeMP}
-                  onChange={(e) =>
-                    updateNumberField("volumeMP", e.target.value)
-                  }
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-                />
-              </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-slate-900">
+                3. Volume Lalu Lintas (kend/jam)
+              </h2>
 
-              <div>
-                <label
-                  htmlFor="volumeKS"
-                  className="flex items-center justify-between text-xs font-medium text-slate-700"
-                >
-                  <span>Kendaraan Sedang / Berat (KS)</span>
-                  <span className="font-mono text-[11px] text-slate-400">
-                    EMP = {formatIdNumber(result.traffic.empKS, 2)}
-                  </span>
-                </label>
-                <input
-                  id="volumeKS"
-                  type="number"
-                  min={0}
-                  step={10}
-                  value={input.volumeKS}
-                  onChange={(e) =>
-                    updateNumberField("volumeKS", e.target.value)
-                  }
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="volumeSM"
-                  className="flex items-center justify-between text-xs font-medium text-slate-700"
-                >
-                  <span>Sepeda Motor (SM)</span>
-                  <span className="font-mono text-[11px] text-slate-400">
-                    EMP = {formatIdNumber(result.traffic.empSM, 2)}
-                  </span>
-                </label>
-                <input
-                  id="volumeSM"
-                  type="number"
-                  min={0}
-                  step={10}
-                  value={input.volumeSM}
-                  onChange={(e) =>
-                    updateNumberField("volumeSM", e.target.value)
-                  }
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
-                />
-              </div>
+              {!isOneWay && (
+                <div className="no-print inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => handleVolumeModeChange("per_arah")}
+                    className={`rounded-md px-2.5 py-1 transition-colors ${
+                      input.volumeMode === "per_arah"
+                        ? "bg-white text-blue-700 shadow-xs"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    Per Arah
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleVolumeModeChange("total_ruas")}
+                    className={`rounded-md px-2.5 py-1 transition-colors ${
+                      input.volumeMode === "total_ruas"
+                        ? "bg-white text-blue-700 shadow-xs"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    Satu Ruas
+                  </button>
+                </div>
+              )}
             </div>
+
+            {isOneWay ? (
+              <div className="mt-3 space-y-3">
+                <p className="text-xs text-slate-500">
+                  Jalan satu arah — masukkan arus jam puncak total untuk 1 arah.
+                </p>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {(
+                    [
+                      { key: "mp", label: "MP", emp: result.traffic.empMP },
+                      { key: "ks", label: "KS", emp: result.traffic.empKS },
+                      { key: "sm", label: "SM", emp: result.traffic.empSM },
+                    ] as const
+                  ).map((item) => (
+                    <div key={item.key}>
+                      <label className="flex items-center justify-between text-xs font-medium text-slate-700">
+                        <span>{item.label}</span>
+                        <span className="font-mono text-[10px] text-slate-400">
+                          EMP {formatIdNumber(item.emp, 2)}
+                        </span>
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        step={10}
+                        value={
+                          input.volumeMode === "per_arah"
+                            ? input.direction1Volume[item.key]
+                            : item.key === "mp"
+                              ? input.volumeMP
+                              : item.key === "ks"
+                                ? input.volumeKS
+                                : input.volumeSM
+                        }
+                        onChange={(e) => {
+                          if (input.volumeMode === "per_arah") {
+                            updateDirectionVolume(
+                              "direction1Volume",
+                              item.key,
+                              e.target.value
+                            );
+                          } else {
+                            updateNumberField(
+                              item.key === "mp"
+                                ? "volumeMP"
+                                : item.key === "ks"
+                                  ? "volumeKS"
+                                  : "volumeSM",
+                              e.target.value
+                            );
+                          }
+                        }}
+                        className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : input.volumeMode === "per_arah" ? (
+              <div className="mt-3 space-y-4">
+                <p className="text-xs text-slate-500">
+                  Masukkan volume tiap arah. Pemisah arah (PA), FC_PA, dan EMP
+                  dihitung otomatis dari volume lalu lintas.
+                </p>
+
+                {/* Arah 1 */}
+                <div className="rounded-lg border border-blue-100 bg-blue-50/40 p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <input
+                      type="text"
+                      value={input.direction1Label}
+                      onChange={(e) =>
+                        setInput((p) => ({
+                          ...p,
+                          direction1Label: e.target.value,
+                        }))
+                      }
+                      aria-label="Label Arah 1"
+                      className="w-full rounded border border-transparent bg-transparent text-xs font-bold text-blue-900 hover:border-blue-200 focus:border-blue-400 focus:bg-white focus:px-2 focus:py-0.5 focus:outline-none"
+                    />
+                    <span className="shrink-0 font-mono text-[11px] font-semibold text-blue-700">
+                      {formatIdNumber(result.directionalSplitInfo.direction1Pct, 1)}%
+                    </span>
+                  </div>
+                  <div className="mt-2.5 grid grid-cols-3 gap-2">
+                    {(
+                      [
+                        {
+                          key: "mp",
+                          label: "MP",
+                          emp: dir1Analysis?.traffic.empMP ?? 1,
+                        },
+                        {
+                          key: "ks",
+                          label: "KS",
+                          emp: dir1Analysis?.traffic.empKS ?? 1.2,
+                        },
+                        {
+                          key: "sm",
+                          label: "SM",
+                          emp: dir1Analysis?.traffic.empSM ?? 0.25,
+                        },
+                      ] as const
+                    ).map((v) => (
+                      <div key={v.key}>
+                        <label className="flex items-center justify-between text-[11px] font-medium text-slate-700">
+                          <span>{v.label}</span>
+                          <span className="font-mono text-[10px] text-slate-400">
+                            ×{formatIdNumber(v.emp, 2)}
+                          </span>
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          step={10}
+                          value={input.direction1Volume[v.key]}
+                          onChange={(e) =>
+                            updateDirectionVolume(
+                              "direction1Volume",
+                              v.key,
+                              e.target.value
+                            )
+                          }
+                          className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  {dir1Analysis && (
+                    <p className="mt-2 text-[11px] text-slate-600">
+                      Total:{" "}
+                      <strong>
+                        {formatIdInteger(dir1Analysis.traffic.totalVehiclesPerHour)}{" "}
+                        kend/j
+                      </strong>{" "}
+                      ({formatIdInteger(dir1Analysis.traffic.totalFlowSmp)}{" "}
+                      SMP/j) • MP {dir1Analysis.traffic.compositionPct.mp}%, KS{" "}
+                      {dir1Analysis.traffic.compositionPct.ks}%, SM{" "}
+                      {dir1Analysis.traffic.compositionPct.sm}%
+                    </p>
+                  )}
+                </div>
+
+                {/* Arah 2 */}
+                <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <input
+                      type="text"
+                      value={input.direction2Label}
+                      onChange={(e) =>
+                        setInput((p) => ({
+                          ...p,
+                          direction2Label: e.target.value,
+                        }))
+                      }
+                      aria-label="Label Arah 2"
+                      className="w-full rounded border border-transparent bg-transparent text-xs font-bold text-slate-800 hover:border-slate-300 focus:border-blue-400 focus:bg-white focus:px-2 focus:py-0.5 focus:outline-none"
+                    />
+                    <span className="shrink-0 font-mono text-[11px] font-semibold text-slate-600">
+                      {formatIdNumber(result.directionalSplitInfo.direction2Pct, 1)}%
+                    </span>
+                  </div>
+                  <div className="mt-2.5 grid grid-cols-3 gap-2">
+                    {(
+                      [
+                        {
+                          key: "mp",
+                          label: "MP",
+                          emp: dir2Analysis?.traffic.empMP ?? 1,
+                        },
+                        {
+                          key: "ks",
+                          label: "KS",
+                          emp: dir2Analysis?.traffic.empKS ?? 1.2,
+                        },
+                        {
+                          key: "sm",
+                          label: "SM",
+                          emp: dir2Analysis?.traffic.empSM ?? 0.25,
+                        },
+                      ] as const
+                    ).map((v) => (
+                      <div key={v.key}>
+                        <label className="flex items-center justify-between text-[11px] font-medium text-slate-700">
+                          <span>{v.label}</span>
+                          <span className="font-mono text-[10px] text-slate-400">
+                            ×{formatIdNumber(v.emp, 2)}
+                          </span>
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          step={10}
+                          value={input.direction2Volume[v.key]}
+                          onChange={(e) =>
+                            updateDirectionVolume(
+                              "direction2Volume",
+                              v.key,
+                              e.target.value
+                            )
+                          }
+                          className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  {dir2Analysis && (
+                    <p className="mt-2 text-[11px] text-slate-600">
+                      Total:{" "}
+                      <strong>
+                        {formatIdInteger(dir2Analysis.traffic.totalVehiclesPerHour)}{" "}
+                        kend/j
+                      </strong>{" "}
+                      ({formatIdInteger(dir2Analysis.traffic.totalFlowSmp)}{" "}
+                      SMP/j) • MP {dir2Analysis.traffic.compositionPct.mp}%, KS{" "}
+                      {dir2Analysis.traffic.compositionPct.ks}%, SM{" "}
+                      {dir2Analysis.traffic.compositionPct.sm}%
+                    </p>
+                  )}
+                </div>
+
+                {/* Pill Pemisah Arah Otomatis */}
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+                  <span className="font-semibold">Pemisah Arah Otomatis:</span>{" "}
+                  <span className="font-mono font-bold">
+                    {result.directionalSplitInfo.splitLabel}
+                  </span>{" "}
+                  → FC_PA ={" "}
+                  <span className="font-mono font-bold">
+                    {formatIdNumber(result.capacity.fcPA, 3)}
+                  </span>{" "}
+                  {!isUndivided && "(jalan terbagi: FC_PA = 1,00)"}
+                </div>
+              </div>
+            ) : (
+              <div className="mt-3 space-y-3">
+                <p className="text-xs text-slate-500">
+                  Masukkan volume gabungan 2 arah (total ruas) beserta rasio
+                  pemisah arahnya.
+                </p>
+
+                <div>
+                  <label
+                    htmlFor="directionalSplit"
+                    className="block text-xs font-medium text-slate-700"
+                  >
+                    Pemisah Arah (Manual)
+                  </label>
+                  <select
+                    id="directionalSplit"
+                    value={input.directionalSplit}
+                    onChange={(e) =>
+                      setInput((prev) => ({
+                        ...prev,
+                        directionalSplit: e.target
+                          .value as UrbanRoadInput["directionalSplit"],
+                      }))
+                    }
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                  >
+                    {DIRECTIONAL_SPLIT_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label
+                      htmlFor="volumeMP"
+                      className="flex items-center justify-between text-xs font-medium text-slate-700"
+                    >
+                      <span>MP</span>
+                      <span className="font-mono text-[10px] text-slate-400">
+                        ×{formatIdNumber(result.traffic.empMP, 2)}
+                      </span>
+                    </label>
+                    <input
+                      id="volumeMP"
+                      type="number"
+                      min={0}
+                      step={10}
+                      value={input.volumeMP}
+                      onChange={(e) =>
+                        updateNumberField("volumeMP", e.target.value)
+                      }
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="volumeKS"
+                      className="flex items-center justify-between text-xs font-medium text-slate-700"
+                    >
+                      <span>KS</span>
+                      <span className="font-mono text-[10px] text-slate-400">
+                        ×{formatIdNumber(result.traffic.empKS, 2)}
+                      </span>
+                    </label>
+                    <input
+                      id="volumeKS"
+                      type="number"
+                      min={0}
+                      step={10}
+                      value={input.volumeKS}
+                      onChange={(e) =>
+                        updateNumberField("volumeKS", e.target.value)
+                      }
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="volumeSM"
+                      className="flex items-center justify-between text-xs font-medium text-slate-700"
+                    >
+                      <span>SM</span>
+                      <span className="font-mono text-[10px] text-slate-400">
+                        ×{formatIdNumber(result.traffic.empSM, 2)}
+                      </span>
+                    </label>
+                    <input
+                      id="volumeSM"
+                      type="number"
+                      min={0}
+                      step={10}
+                      value={input.volumeSM}
+                      onChange={(e) =>
+                        updateNumberField("volumeSM", e.target.value)
+                      }
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </aside>
 
         {/* Panel Hasil & Visualisasi */}
         <div className="space-y-5 lg:col-span-7">
-          {/* Sketsa Potongan Melintang SVG Otomatis */}
           <CrossSectionSvg
             geometry={result.geometry}
             sideType={input.sideType}
             shoulderOrCurbWidthM={input.shoulderOrCurbWidthM}
           />
 
-          {/* Peringatan batas tabel / lewat jenuh */}
           {result.warnings.length > 0 && (
             <div className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
               <p className="font-semibold">Catatan Perhitungan:</p>
@@ -576,7 +899,8 @@ export function UrbanRoadCalculator() {
                 </h2>
                 <p className="text-xs text-slate-500">
                   {input.segmentName || "Segmen Tanpa Nama"} •{" "}
-                  {result.geometry.label}
+                  {result.geometry.label} • PA:{" "}
+                  {result.directionalSplitInfo.splitLabel}
                 </p>
               </div>
 
@@ -596,7 +920,7 @@ export function UrbanRoadCalculator() {
             <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
                 <p className="text-[11px] font-medium text-slate-500">
-                  Arus Lalu Lintas (q)
+                  Arus Total Ruas (q)
                 </p>
                 <p className="mt-1 font-mono text-xl font-bold text-slate-900">
                   {formatIdInteger(result.traffic.totalFlowSmp)}
@@ -609,7 +933,7 @@ export function UrbanRoadCalculator() {
 
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
                 <p className="text-[11px] font-medium text-slate-500">
-                  Kapasitas Ruas (C)
+                  Kapasitas Total (C)
                 </p>
                 <p className="mt-1 font-mono text-xl font-bold text-slate-900">
                   {formatIdInteger(result.capacity.valueSmpPerHour)}
@@ -621,13 +945,17 @@ export function UrbanRoadCalculator() {
 
               <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-3.5">
                 <p className="text-[11px] font-medium text-blue-800">
-                  Derajat Kejenuhan (D_J)
+                  {result.geometry.isDivided
+                    ? "DJ Kritis (Per Arah)"
+                    : "Derajat Kejenuhan (D_J)"}
                 </p>
                 <p className="mt-1 font-mono text-2xl font-extrabold text-blue-900">
-                  {formatIdNumber(result.performance.degreeOfSaturation, 2)}
+                  {formatIdNumber(result.criticalDegreeOfSaturation, 2)}
                 </p>
-                <p className="text-[11px] text-blue-700">
-                  Ambang ideal PKJI ≤ 0,85
+                <p className="truncate text-[11px] text-blue-700">
+                  {result.geometry.isDivided
+                    ? `Kritis: ${result.criticalDirectionLabel}`
+                    : "Ambang ideal PKJI ≤ 0,85"}
                 </p>
               </div>
 
@@ -642,13 +970,114 @@ export function UrbanRoadCalculator() {
                   </span>
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  Waktu tempuh:{" "}
-                  {formatIdNumber(result.performance.travelTimeMinutes, 2)} mnt
-                  (V_B ={" "}
+                  Waktu: {formatIdNumber(result.performance.travelTimeMinutes, 2)}{" "}
+                  mnt (V_B ={" "}
                   {formatIdNumber(result.freeFlowSpeed.valueKmPerHour, 1)})
                 </p>
               </div>
             </div>
+
+            {/* Tabel Perbandingan Kinerja Per Arah & Rekapitulasi Ruas */}
+            {!isOneWay && result.directions.length === 2 && (
+              <div className="mt-5 overflow-x-auto rounded-lg border border-slate-200">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-[11px] uppercase tracking-wide text-slate-600">
+                      <th className="px-3 py-2">Arah / Lingkup</th>
+                      <th className="px-2.5 py-2 text-right">kend/j</th>
+                      <th className="px-2.5 py-2 text-right">EMP (KS/SM)</th>
+                      <th className="px-2.5 py-2 text-right">q (SMP/j)</th>
+                      <th className="px-2.5 py-2 text-right">C (SMP/j)</th>
+                      <th className="px-2.5 py-2 text-right">D_J</th>
+                      <th className="px-2.5 py-2 text-right">V_T</th>
+                      <th className="px-2.5 py-2 text-center">LOS</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 font-mono">
+                    {result.directions.map((dir) => {
+                      const isCritical =
+                        result.geometry.isDivided &&
+                        dir.label === result.criticalDirectionLabel;
+                      return (
+                        <tr
+                          key={dir.id}
+                          className={isCritical ? "bg-blue-50/50" : "bg-white"}
+                        >
+                          <td className="px-3 py-2 font-sans font-semibold text-slate-800">
+                            {dir.label}
+                            {isCritical && (
+                              <span className="ml-1.5 rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-blue-800">
+                                Kritis
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-2.5 py-2 text-right">
+                            {formatIdInteger(dir.traffic.totalVehiclesPerHour)}
+                          </td>
+                          <td className="px-2.5 py-2 text-right text-slate-600">
+                            {formatIdNumber(dir.traffic.empKS, 2)} /{" "}
+                            {formatIdNumber(dir.traffic.empSM, 2)}
+                          </td>
+                          <td className="px-2.5 py-2 text-right font-semibold">
+                            {formatIdInteger(dir.traffic.totalFlowSmp)}
+                          </td>
+                          <td className="px-2.5 py-2 text-right">
+                            {formatIdInteger(dir.capacity.valueSmpPerHour)}
+                          </td>
+                          <td className="px-2.5 py-2 text-right font-bold text-slate-900">
+                            {formatIdNumber(dir.performance.degreeOfSaturation, 2)}
+                          </td>
+                          <td className="px-2.5 py-2 text-right">
+                            {formatIdNumber(dir.performance.travelSpeedKmPerHour, 1)}
+                          </td>
+                          <td className="px-2.5 py-2 text-center font-bold">
+                            {dir.performance.los.grade}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {/* Baris Total Ruas */}
+                    <tr className="border-t-2 border-slate-200 bg-slate-50 font-semibold">
+                      <td className="px-3 py-2 font-sans font-bold text-slate-900">
+                        Total 1 Ruas (2 Arah)
+                        {isUndivided && (
+                          <span className="ml-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                            Acuan PKJI
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-2.5 py-2 text-right">
+                        {formatIdInteger(result.traffic.totalVehiclesPerHour)}
+                      </td>
+                      <td className="px-2.5 py-2 text-right text-slate-600">
+                        {formatIdNumber(result.traffic.empKS, 2)} /{" "}
+                        {formatIdNumber(result.traffic.empSM, 2)}
+                      </td>
+                      <td className="px-2.5 py-2 text-right">
+                        {formatIdInteger(result.traffic.totalFlowSmp)}
+                      </td>
+                      <td className="px-2.5 py-2 text-right">
+                        {formatIdInteger(result.capacity.valueSmpPerHour)}
+                      </td>
+                      <td className="px-2.5 py-2 text-right font-extrabold text-blue-800">
+                        {formatIdNumber(result.performance.degreeOfSaturation, 2)}
+                      </td>
+                      <td className="px-2.5 py-2 text-right">
+                        {formatIdNumber(result.performance.travelSpeedKmPerHour, 1)}
+                      </td>
+                      <td className="px-2.5 py-2 text-center font-extrabold">
+                        {result.performance.los.grade}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+                <p className="border-t border-slate-100 bg-slate-50/70 px-3 py-1.5 text-[11px] text-slate-500">
+                  {isUndivided
+                    ? "Pada jalan 2/2-TT, evaluasi resmi PKJI 2023 menggunakan baris Total 1 Ruas (2 Arah); baris per arah menampilkan rincian porsi beban masing-masing arah."
+                    : "Pada jalan terbagi, evaluasi resmi PKJI 2023 dilakukan per arah dengan EMP masing-masing arah; baris Total 1 Ruas menampilkan rekapitulasi gabungan koridor."}
+                </p>
+              </div>
+            )}
 
             {/* Kartu LOS Pendamping */}
             <div
@@ -662,7 +1091,7 @@ export function UrbanRoadCalculator() {
                 </div>
                 <div>
                   <p className="text-sm font-bold">
-                    Tingkat Pelayanan (LOS) {result.performance.los.grade} —{" "}
+                    Tingkat Pelayanan Ruas (LOS) {result.performance.los.grade} —{" "}
                     {result.performance.los.label}
                   </p>
                   <p className="text-xs opacity-90">
@@ -704,37 +1133,55 @@ export function UrbanRoadCalculator() {
                   {formatIdNumber(result.capacity.fcUK, 3)}
                 </span>
               </div>
-              <div className="rounded bg-slate-50 px-2.5 py-2">
-                <span className="text-slate-500">V_BD:</span>{" "}
-                <span className="font-mono font-semibold text-slate-900">
-                  {formatIdNumber(result.freeFlowSpeed.vBD, 1)}
-                </span>
-              </div>
-              <div className="rounded bg-slate-50 px-2.5 py-2">
-                <span className="text-slate-500">V_BL:</span>{" "}
-                <span className="font-mono font-semibold text-slate-900">
-                  {formatIdNumber(result.freeFlowSpeed.vBL, 2)}
-                </span>
-              </div>
-              <div className="rounded bg-slate-50 px-2.5 py-2">
-                <span className="text-slate-500">FV_BHS:</span>{" "}
-                <span className="font-mono font-semibold text-slate-900">
-                  {formatIdNumber(result.freeFlowSpeed.fvBHS, 3)}
-                </span>
-              </div>
-              <div className="rounded bg-slate-50 px-2.5 py-2">
-                <span className="text-slate-500">FV_BUK:</span>{" "}
-                <span className="font-mono font-semibold text-slate-900">
-                  {formatIdNumber(result.freeFlowSpeed.fvBUK, 3)}
-                </span>
-              </div>
             </div>
           </section>
 
-          {/* Rincian Langkah Perhitungan */}
-          <StepByStepPanel steps={result.steps} />
+          {/* Selector Step-by-Step (Utama / Arah 1 / Arah 2) */}
+          {!isOneWay && result.directions.length === 2 && (
+            <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5">
+              <span className="text-xs font-semibold text-slate-700">
+                Tampilkan Rincian Langkah Perhitungan:
+              </span>
+              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setStepTab("utama")}
+                  className={`rounded-md px-2.5 py-1 ${
+                    stepTab === "utama"
+                      ? "bg-white text-blue-700 shadow-xs"
+                      : "text-slate-600"
+                  }`}
+                >
+                  {isUndivided ? "Total Ruas" : "Arah Kritis"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStepTab("arah_1")}
+                  className={`rounded-md px-2.5 py-1 ${
+                    stepTab === "arah_1"
+                      ? "bg-white text-blue-700 shadow-xs"
+                      : "text-slate-600"
+                  }`}
+                >
+                  Arah 1
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStepTab("arah_2")}
+                  className={`rounded-md px-2.5 py-1 ${
+                    stepTab === "arah_2"
+                      ? "bg-white text-blue-700 shadow-xs"
+                      : "text-slate-600"
+                  }`}
+                >
+                  Arah 2
+                </button>
+              </div>
+            </div>
+          )}
 
-          {/* Panel Riwayat Lokal & JSON */}
+          <StepByStepPanel steps={activeSteps} />
+
           <HistoryPanel
             items={history}
             onLoad={handleLoadHistory}

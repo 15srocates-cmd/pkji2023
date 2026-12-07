@@ -33,6 +33,17 @@ export type DirectionalSplit =
   | "65-35"
   | "70-30";
 
+export type VolumeInputMode = "per_arah" | "total_ruas";
+
+export interface UrbanTrafficVolume {
+  /** Mobil Penumpang (kend/jam) */
+  mp: number;
+  /** Kendaraan Sedang / Berat perkotaan (kend/jam) */
+  ks: number;
+  /** Sepeda Motor (kend/jam) */
+  sm: number;
+}
+
 export interface UrbanRoadInput {
   /** Nama ruas / segmen jalan untuk identifikasi laporan & riwayat */
   segmentName: string;
@@ -50,17 +61,24 @@ export interface UrbanRoadInput {
   sideType: RoadSideType;
   /** Lebar bahu efektif Lbe (m) jika bahu, atau jarak kereb-penghalang Lkp (m) jika kereb */
   shoulderOrCurbWidthM: number;
-  /** Pemisah arah (hanya berpengaruh untuk jalan tak terbagi 2/2-TT) */
+  /** Mode input volume lalu lintas: per arah (Arah 1 & Arah 2) atau satu ruas (total) */
+  volumeMode: VolumeInputMode;
+  /** Pemisah arah manual (hanya dipakai saat volumeMode = "total_ruas") */
   directionalSplit: DirectionalSplit;
+  /** Label kustom arah 1 dan arah 2 */
+  direction1Label: string;
+  direction2Label: string;
+  /** Volume Arah 1 (dipakai saat volumeMode = "per_arah" atau jalan satu arah) */
+  direction1Volume: UrbanTrafficVolume;
+  /** Volume Arah 2 (dipakai saat volumeMode = "per_arah" pada jalan 2 arah) */
+  direction2Volume: UrbanTrafficVolume;
   /** Kelas ukuran kota (jumlah penduduk dalam juta jiwa) */
   citySize: CitySizeClass;
   /** Kelas hambatan samping (dipilih manual pada MVP) */
   sideFriction: SideFrictionClass;
-  /** Volume Mobil Penumpang (kend/jam) */
+  /** Volume total 1 ruas (dipakai saat volumeMode = "total_ruas" & kompatibilitas riwayat lama) */
   volumeMP: number;
-  /** Volume Kendaraan Sedang / Berat perkotaan sesuai klasifikasi PKJI 2023 (kend/jam) */
   volumeKS: number;
-  /** Volume Sepeda Motor (kend/jam) */
   volumeSM: number;
 }
 
@@ -80,19 +98,29 @@ export interface UrbanRoadGeometryMeta {
   analysisScopeLabel: string;
 }
 
-export interface UrbanRoadResult {
-  verificationState: VerificationState;
-  geometry: UrbanRoadGeometryMeta;
-  traffic: {
-    totalVehiclesPerHour: number;
-    empMP: number;
-    empKS: number;
-    empSM: number;
-    flowMP_smp: number;
-    flowKS_smp: number;
-    flowSM_smp: number;
-    totalFlowSmp: number;
+export interface UrbanTrafficBreakdown {
+  volumeMP: number;
+  volumeKS: number;
+  volumeSM: number;
+  totalVehiclesPerHour: number;
+  compositionPct: {
+    mp: number;
+    ks: number;
+    sm: number;
   };
+  empMP: number;
+  empKS: number;
+  empSM: number;
+  flowMP_smp: number;
+  flowKS_smp: number;
+  flowSM_smp: number;
+  totalFlowSmp: number;
+}
+
+export interface UrbanDirectionAnalysis {
+  id: "arah_1" | "arah_2" | "ruas";
+  label: string;
+  traffic: UrbanTrafficBreakdown;
   capacity: {
     c0PerUnit: number;
     c0Total: number;
@@ -117,6 +145,54 @@ export interface UrbanRoadResult {
     pkjiStatus: PkjiPerformanceStatus;
     los: LosAssessment;
   };
+  steps: CalculationStep[];
+}
+
+export interface DirectionalSplitSummary {
+  source: "volume_otomatis" | "manual_input" | "satu_arah";
+  direction1Pct: number;
+  direction2Pct: number;
+  dominantPct: number;
+  splitLabel: string;
+}
+
+export interface UrbanRoadResult {
+  verificationState: VerificationState;
+  effectiveVolumeMode: VolumeInputMode;
+  geometry: UrbanRoadGeometryMeta;
+  directionalSplitInfo: DirectionalSplitSummary;
+  /** Ringkasan arus total ruas (atau 1 arah jika jalan satu arah) */
+  traffic: UrbanTrafficBreakdown;
+  /** Kapasitas utama (total 2 arah untuk TT, total 2 arah gabungan untuk Terbagi, 1 arah untuk Satu Arah) */
+  capacity: {
+    c0PerUnit: number;
+    c0Total: number;
+    fcLJ: number;
+    fcPA: number;
+    fcHS: number;
+    fcUK: number;
+    valueSmpPerHour: number;
+  };
+  freeFlowSpeed: {
+    vBD: number;
+    vBL: number;
+    fvBHS: number;
+    fvBUK: number;
+    valueKmPerHour: number;
+  };
+  performance: {
+    degreeOfSaturation: number;
+    travelSpeedKmPerHour: number;
+    travelTimeHours: number;
+    travelTimeMinutes: number;
+    pkjiStatus: PkjiPerformanceStatus;
+    los: LosAssessment;
+  };
+  /** Analisis masing-masing arah (Arah 1 & Arah 2 untuk jalan 2 arah; Arah 1 saja untuk satu arah) */
+  directions: UrbanDirectionAnalysis[];
+  /** Label arah dengan DJ tertinggi pada jalan terbagi (atau Ruas pada TT/1-arah) */
+  criticalDirectionLabel: string;
+  criticalDegreeOfSaturation: number;
   warnings: string[];
   steps: CalculationStep[];
 }

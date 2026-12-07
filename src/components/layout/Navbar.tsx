@@ -8,8 +8,11 @@ import { SITE_CONFIG } from "@/config/site";
 
 const NAV_LINKS = [
   { href: "/", label: "Beranda" },
-  { href: "/kalkulator/jalan-perkotaan", label: "Kalkulator", icon: Calculator },
-  { href: "/referensi/jalan-perkotaan", label: "Referensi PKJI 2023", icon: BookOpen },
+  { href: "/kalkulator/jalan-perkotaan", label: "Jalan Perkotaan", icon: Calculator },
+  { href: "/kalkulator/jalan-luar-kota", label: "Jalan Luar Kota", icon: Calculator },
+  { href: "/kalkulator/simpang-tak-bersinyal", label: "Simpang Tak Bersinyal", icon: Calculator },
+  { href: "/referensi/jalan-perkotaan", label: "Referensi", icon: BookOpen },
+  { href: "/masukan", label: "Masukan" },
 ];
 
 export function Navbar() {
