@@ -1,0 +1,11 @@
+services:
+  pkji2023:
+    build: .
+    container_name: pkji2023
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=3023
+      - HOSTNAME=0.0.0.0
+    ports:
+      - "127.0.0.1:3023:3023"
