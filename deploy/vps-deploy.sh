@@ -2,18 +2,22 @@
 set -euo pipefail
 
 # ==============================================================================
-# PKJI Studio — Skrip Deploy Otomatis VPS (Ubuntu/Debian)
+# Andalalin Studio — Skrip Deploy Otomatis VPS (Ubuntu/Debian)
 # Target default:
 #   - Direktori : /var/www/pkji2023
-#   - Domain    : pkji.149.41.207.162.sslip.io
+#   - Domain    : pkji.srocates.my.id
 #   - Port lokal: 3023 (aman agar tidak bentrok dengan port 3000)
+#
+# Opsi:
+#   SKIP_PROXY=1  -> jangan sentuh konfigurasi nginx/caddy (pakai bila domain
+#                    sudah punya reverse proxy + TLS sendiri, mis. certbot).
 # ==============================================================================
 
 REPO_URL="${REPO_URL:-https://github.com/15srocates-cmd/pkji2023.git}"
 APP_DIR="${APP_DIR:-/var/www/pkji2023}"
 APP_NAME="${APP_NAME:-pkji2023}"
 APP_PORT="${APP_PORT:-3023}"
-DOMAIN="${DOMAIN:-pkji.149.41.207.162.sslip.io}"
+DOMAIN="${DOMAIN:-pkji.srocates.my.id}"
 
 echo "=== [1/4] Menyiapkan kode sumber di ${APP_DIR} ==="
 mkdir -p "$(dirname "$APP_DIR")"
@@ -69,7 +73,9 @@ else
 fi
 
 echo "=== [3/4] Menyiapkan Reverse Proxy untuk ${DOMAIN} -> 127.0.0.1:${APP_PORT} ==="
-if command -v nginx >/dev/null 2>&1 && [ -d /etc/nginx/sites-available ]; then
+if [ "${SKIP_PROXY:-0}" = "1" ]; then
+  echo "-> SKIP_PROXY=1: reverse proxy tidak diubah. Pastikan ${DOMAIN} sudah mengarah ke 127.0.0.1:${APP_PORT}."
+elif command -v nginx >/dev/null 2>&1 && [ -d /etc/nginx/sites-available ]; then
   NGINX_CONF="/etc/nginx/sites-available/${APP_NAME}"
   cat > "$NGINX_CONF" <<EOF
 server {
@@ -115,7 +121,7 @@ fi
 echo "=== [4/4] Verifikasi respons lokal ==="
 sleep 2
 if curl -fsS "http://127.0.0.1:${APP_PORT}/" >/dev/null; then
-  echo "SUKSES! PKJI Studio berjalan (${DEPLOY_MODE}) di 127.0.0.1:${APP_PORT}."
+  echo "SUKSES! Andalalin Studio berjalan (${DEPLOY_MODE}) di 127.0.0.1:${APP_PORT}."
   echo "Coba buka: http://${DOMAIN}"
 else
   echo "PERINGATAN: Aplikasi belum merespons di port ${APP_PORT}. Cek log dengan:"
