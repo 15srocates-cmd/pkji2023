@@ -62,7 +62,7 @@ export const FEEDBACK_CATEGORY_OPTIONS: readonly {
     githubLabel: "feedback",
     titlePrefix: "[Saran]",
     placeholder:
-      "Sampaikan saran umum untuk meningkatkan kenyamanan dan kualitas PKJI Studio...",
+      "Sampaikan saran umum untuk meningkatkan kenyamanan dan kualitas Andalalin Studio...",
   },
 ];
 
@@ -113,7 +113,7 @@ export function buildFeedbackMarkdown(draft: FeedbackDraft): string {
     draft.description.trim() || "-",
     "",
     "---",
-    "_Dikirim melalui fitur Pusat Masukan PKJI Studio._"
+    "_Dikirim melalui fitur Pusat Masukan Andalalin Studio._"
   );
 
   return lines.join("\n");
@@ -124,7 +124,7 @@ export function buildGitHubIssueUrl(draft: FeedbackDraft): string {
     FEEDBACK_CATEGORY_OPTIONS.find((item) => item.value === draft.category) ??
     FEEDBACK_CATEGORY_OPTIONS[0];
 
-  const cleanTitle = draft.title.trim() || "Masukan pengembangan PKJI Studio";
+  const cleanTitle = draft.title.trim() || "Masukan pengembangan Andalalin Studio";
   const fullTitle = cleanTitle.startsWith("[")
     ? cleanTitle
     : `${categoryMeta.titlePrefix} ${cleanTitle}`;

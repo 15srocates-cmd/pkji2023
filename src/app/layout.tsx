@@ -23,6 +23,10 @@ export const metadata: Metadata = {
   },
   description: SITE_CONFIG.description,
   keywords: [
+    "penapisan andalalin",
+    "PM 17 Tahun 2021",
+    "kategori bangkitan lalu lintas",
+    "dokumen andalalin",
     "PKJI 2023",
     "kalkulator PKJI 2023",
     "kapasitas jalan perkotaan",

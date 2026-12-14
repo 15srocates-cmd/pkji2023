@@ -109,7 +109,7 @@ export function FeedbackFloatingButton() {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Kirim masukan pengembangan PKJI Studio"
+          aria-label="Kirim masukan pengembangan Andalalin Studio"
           className="no-print fixed inset-0 z-50 flex items-end justify-end bg-slate-900/40 p-4 backdrop-blur-[1px] sm:items-center sm:justify-center"
         >
           <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
@@ -119,7 +119,7 @@ export function FeedbackFloatingButton() {
                   Masukan Pengembangan
                 </p>
                 <h2 className="text-base font-bold text-slate-900">
-                  Bantu Sempurnakan PKJI Studio
+                  Bantu Sempurnakan Andalalin Studio
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500">
                   Konteks otomatis:{" "}

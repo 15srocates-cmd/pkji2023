@@ -138,7 +138,7 @@ export function parseHistoryImportJson(
     !Array.isArray(parsed.items)
   ) {
     throw new Error(
-      "Format file JSON tidak dikenali. Pastikan file berasal dari fitur ekspor PKJI Studio."
+      "Format file JSON tidak dikenali. Pastikan file berasal dari fitur ekspor Andalalin Studio."
     );
   }
 

@@ -4,7 +4,7 @@ import { FeedbackCenter } from "@/components/feedback/FeedbackCenter";
 export const metadata: Metadata = {
   title: "Pusat Masukan & Pengembangan",
   description:
-    "Kirim masukan pengembangan, laporkan bug, ajukan koreksi rumus/tabel PKJI 2023, dan pantau changelog PKJI Studio melalui web maupun GitHub Issues.",
+    "Kirim masukan pengembangan, laporkan bug, ajukan koreksi rumus/tabel PKJI 2023, dan pantau changelog Andalalin Studio melalui web maupun GitHub Issues.",
 };
 
 export default function FeedbackPage() {
@@ -18,7 +18,7 @@ export default function FeedbackPage() {
           Pusat Masukan & Sarana Pengembangan
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-slate-600">
-          PKJI Studio sedang dikembangkan secara aktif. Masukan dari praktisi
+          Andalalin Studio sedang dikembangkan secara aktif. Masukan dari praktisi
           ANDALALIN, konsultan, dosen, dan mahasiswa sangat membantu untuk
           memverifikasi akurasi tabel PKJI 2023 serta menentukan prioritas modul
           berikutnya.

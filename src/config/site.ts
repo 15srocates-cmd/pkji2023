@@ -19,10 +19,10 @@ export interface ChangelogEntry {
 }
 
 export const SITE_CONFIG = {
-  name: "PKJI Studio",
-  tagline: "Kalkulator Kapasitas Jalan Berbasis PKJI 2023",
+  name: "Andalalin Studio",
+  tagline: "Penapisan Andalalin PM 17/2021 & Kapasitas Jalan PKJI 2023",
   description:
-    "Aplikasi web perhitungan kapasitas dan kinerja lalu lintas mengacu Pedoman Kapasitas Jalan Indonesia (PKJI) 2023 Bina Marga. Transparan langkah demi langkah, visualisasi potongan melintang otomatis, dan siap cetak untuk dokumen ANDALALIN maupun studi akademik.",
+    "Alat bantu dua tahap untuk praktisi ANDALALIN: penapisan kategori bangkitan dan dokumen wajib menurut Permenhub PM 17 Tahun 2021, lalu perhitungan kapasitas serta kinerja ruas dan simpang menurut PKJI 2023. Transparan langkah demi langkah dan siap cetak.",
   repository: {
     url: "https://github.com/15srocates-cmd/pkji2023",
     issuesUrl: "https://github.com/15srocates-cmd/pkji2023/issues",
@@ -43,6 +43,16 @@ export const SITE_CONFIG = {
 } as const;
 
 export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
+  {
+    version: "v0.4.0",
+    date: "Desember 2026",
+    title: "Penapisan Andalalin & Identitas Andalalin Studio",
+    items: [
+      "Fitur Penapisan Andalalin tiga langkah (jenis kegiatan → ukuran/kriteria → kategori & dokumen) mengacu Lampiran I PM 17/2021, mencakup 52 jenis kegiatan pada 4 kelompok.",
+      "Navigasi dua tahap: Penapisan Andalalin sebagai tahap 1 dan kalkulator PKJI 2023 sebagai tahap 2.",
+      "Identitas baru Andalalin Studio menggantikan PKJI Studio; menu Waitlist Pro dihapus dan diarahkan ke Pusat Masukan.",
+    ],
+  },
   {
     version: "v0.3.0",
     date: "Desember 2026",
@@ -92,7 +102,7 @@ export const PKJI_MODULES: PkjiModuleMeta[] = [
     shortName: "Simpang APILL",
     description:
       "Analisis waktu siklus, arus jenuh, kapasitas lengan, derajat kejenuhan, panjang antrian, dan tundaan pada simpang bersinyal.",
-    href: "/#waitlist",
+    href: "/masukan",
     status: "planned",
     phase: "Fase 2",
   },
@@ -125,7 +135,7 @@ export const PKJI_MODULES: PkjiModuleMeta[] = [
     shortName: "Jalan Bebas Hambatan",
     description:
       "Analisis segmen dasar jalan tol / bebas hambatan dengan karakteristik kecepatan tinggi dan akses terkendali.",
-    href: "/#waitlist",
+    href: "/masukan",
     status: "planned",
     phase: "Fase 3",
   },
@@ -136,7 +146,7 @@ export const PKJI_MODULES: PkjiModuleMeta[] = [
     shortName: "Jalinan & Bundaran",
     description:
       "Analisis kapasitas, derajat kejenuhan, dan tundaan pada bagian jalinan tunggal maupun bundaran perkotaan.",
-    href: "/#waitlist",
+    href: "/masukan",
     status: "planned",
     phase: "Fase 3",
   },

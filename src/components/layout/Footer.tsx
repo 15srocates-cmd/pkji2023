@@ -11,7 +11,12 @@ export function Footer() {
               {SITE_CONFIG.name}
             </p>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">
-              Alat bantu perhitungan teknik lalu lintas berbasis{" "}
+              Alat bantu dua tahap untuk praktisi ANDALALIN: penapisan kewajiban
+              Andalalin menurut{" "}
+              <span className="font-medium text-slate-800">
+                Permenhub PM 17 Tahun 2021
+              </span>
+              , lalu perhitungan kinerja ruas dan simpang berbasis{" "}
               <span className="font-medium text-slate-800">
                 {SITE_CONFIG.guideline.fullName}
               </span>{" "}

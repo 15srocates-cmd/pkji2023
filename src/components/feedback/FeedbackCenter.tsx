@@ -527,7 +527,7 @@ export function FeedbackCenter() {
           <p className="mt-2 text-xs leading-relaxed text-slate-600">
             Seluruh laporan bug, koreksi tabel PKJI 2023, dan usulan fitur
             dikelola secara transparan melalui repository GitHub{" "}
-            <strong>PKJI Studio</strong>.
+            <strong>Andalalin Studio</strong>.
           </p>
 
           <div className="mt-4 flex flex-col gap-2.5">

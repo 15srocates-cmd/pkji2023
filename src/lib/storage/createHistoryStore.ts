@@ -127,7 +127,7 @@ export function createLocalHistoryStore<TInput, TSummary>(options: {
     >;
     if (parsed.schema !== schema || !Array.isArray(parsed.items)) {
       throw new Error(
-        "Format file JSON tidak sesuai dengan modul ini. Pastikan file berasal dari ekspor PKJI Studio."
+        "Format file JSON tidak sesuai dengan modul ini. Pastikan file berasal dari ekspor Andalalin Studio."
       );
     }
     return parsed.items.filter(
