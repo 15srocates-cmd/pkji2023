@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, FileCheck2, RotateCcw } from "lucide-react";
 import {
   ANDALALIN_DOCUMENTS,
@@ -12,6 +12,7 @@ import {
   getAndalalinGroup,
   getAndalalinType,
 } from "@/lib/andalalin";
+import { track } from "@/lib/analytics/umami";
 import { AndalalinReferenceTable } from "./AndalalinReferenceTable";
 
 const CATEGORY_BADGE_CLASS: Record<AndalalinCategory, string> = {
@@ -105,6 +106,35 @@ export function AndalalinClassifier() {
   const resultAccentClass =
     result?.status === "wajib" ? CATEGORY_CARD_CLASS[result.category] : "border-slate-200";
 
+  const trackedEvents = useRef<Set<string>>(new Set());
+
+  function trackOnce(key: string, event: string, data: Record<string, string>) {
+    if (trackedEvents.current.has(key)) return;
+    trackedEvents.current.add(key);
+    track(event, data);
+  }
+
+  useEffect(() => {
+    if (!hasSizeInput) return;
+    const key = `langkah-2:${typeId}`;
+    if (trackedEvents.current.has(key)) return;
+    trackedEvents.current.add(key);
+    track("penapisan-langkah-2", { jenis: typeId });
+  }, [hasSizeInput, typeId]);
+
+  useEffect(() => {
+    if (result === null) return;
+    const kategori = result.status === "wajib" ? result.category : "tidak-valid";
+    const key = `langkah-3:${result.status}:${kategori}:${typeId}`;
+    if (trackedEvents.current.has(key)) return;
+    trackedEvents.current.add(key);
+    track("penapisan-langkah-3", {
+      status: result.status,
+      kategori,
+      jenis: typeId,
+    });
+  }, [result, typeId]);
+
   function handleGroupChange(nextGroupId: AndalalinGroupId) {
     const group = getAndalalinGroup(nextGroupId) ?? ANDALALIN_GROUPS[0];
     setGroupId(group.id);
@@ -112,6 +142,11 @@ export function AndalalinClassifier() {
     setSizeValue("");
     setPeakTrips("");
     setDailyTrips("");
+    trackOnce(
+      `langkah-1:${group.id}`,
+      "penapisan-langkah-1",
+      { kelompok: group.id },
+    );
   }
 
   function handleTypeChange(nextTypeId: string) {
@@ -119,6 +154,11 @@ export function AndalalinClassifier() {
     setSizeValue("");
     setPeakTrips("");
     setDailyTrips("");
+    trackOnce(
+      `langkah-1:${nextTypeId}`,
+      "penapisan-langkah-1",
+      { jenis: nextTypeId },
+    );
   }
 
   function handleReset() {
@@ -128,6 +168,8 @@ export function AndalalinClassifier() {
     setSizeValue("");
     setPeakTrips("");
     setDailyTrips("");
+    trackedEvents.current.clear();
+    track("penapisan-reset");
   }
 
   return (
